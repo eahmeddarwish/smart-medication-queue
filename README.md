@@ -1,17 +1,26 @@
-# Smart Medication Queue | طابور صرف الجرعات الدوائية الذكي
+<div align="center">
+
+# 💊 Smart Medication Queue
+
+### 5-Patient Concurrent Dose Reminder — One Real Concurrency Bug, Found and Fixed
 
 ![Arduino](https://img.shields.io/badge/Arduino-Mega-00979D?logo=arduino&logoColor=white)
 ![C++](https://img.shields.io/badge/C%2B%2B-Firmware-blue?logo=cplusplus)
-![License](https://img.shields.io/badge/license-MIT-green)
+[![License: MIT](https://img.shields.io/badge/License-MIT-00C896.svg)](LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-eahmeddarwish-181717?logo=github)](https://github.com/eahmeddarwish/smart-medication-queue)
 ![Status](https://img.shields.io/badge/status-bench--tested%20demo-yellow)
 
 **Built by [Ahmed Darwish](mailto:eahmeddarwish@gmail.com)**
 
-[Firmware](firmware/smart_medication_queue/smart_medication_queue.ino) · [Wiring](#-hardware--wiring--العتاد-والتوصيل) · [Honest limitations](#-honest-limitations--محدوديات-صادقة)
+[📖 Documentation](#-architecture--معمارية-المشروع) · [⚠️ Honest Limitations](#-honest-limitations--محدوديات-صادقة) · [⭐ Star on GitHub](https://github.com/eahmeddarwish/smart-medication-queue)
+
+</div>
+
+![Smart Medication Queue state flow](docs/state_flow.png)
 
 ---
 
-## 📋 Overview | نظرة عامة
+## 🌍 Overview | نظرة عامة
 
 **[English]**
 A multi-patient medication reminder built on an Arduino Mega. It tracks up
@@ -38,10 +47,43 @@ Arduino Mega. يتابع حتى 5 جداول جرعات مستقلة **في نف
 واحدًا حاجزًا لانتظار ضغط الزر جعل عدّاد مريضٍ واحد فقط يعمل فعليًا في كل
 مرة. راجع [القرارات التقنية](#-technical-decisions--قرارات-تقنية) أدناه.
 
-![Smart Medication Queue state flow](docs/state_flow.png)
+---
 
-**[English]** *State flow: intake/interval setup, the non-blocking idle loop, five independent per-patient timers, the due-alert/acknowledge cycle, and the completion/clear path.*
-**[العربية]** *مخطط تدفّق الحالة: الإدخال/ضبط الفاصل الزمني، حلقة الانتظار غير الحاجزة، خمسة عدّادات مستقلة لكل مريض، دورة التنبيه/التأكيد، ومسار الإتمام/المسح.*
+## ✨ Key Features | المميزات
+
+| Feature | Details |
+|---|---|
+| 👥 **5 Truly Concurrent Timers** | Every patient's countdown runs independently — no blocking call freezes the others |
+| 🔁 **Acknowledge in Any Order** | Any patient's dose can be confirmed at any time, regardless of queue position |
+| 🖥️ **Shared LCD, Smart Priority** | Shows whichever patient is due now, or the soonest upcoming dose otherwise |
+| 🎚️ **Configurable Dose Interval** | Potentiometer sets each patient's interval at add-time — named constants, not magic numbers |
+| 💡 **Per-Patient LED + Shared Buzzer** | Visual indication never overlaps; only the audio cue is shared across patients |
+| 🐛 **A Real Concurrency Bug, Fixed** | Rebuilt specifically to remove a blocking `while` that serialized a "5-patient" system to one at a time |
+
+---
+
+## 🏗️ Architecture | معمارية المشروع
+
+🎨 [View the diagram on Lucidchart](https://lucid.app/lucidchart/a6ccda30-9880-44ca-8c5b-a339be787080/edit?invitationId=inv_00d47ce6-9fe8-4b13-98fc-7f02bcbc8fa9)
+
+```
+        Patient buttons ×5          Arduino Mega               Shared 16×2 I2C LCD
+       ┌──────────────────┐    ┌───────────────────────┐     ┌─────────────────────┐
+       │ 25,29,33,37,41    │───►│ 5× independent         │────►│ shows due patient,   │
+       │ (INPUT_PULLUP)    │    │ millis()-based timers  │     │ or soonest upcoming  │
+       └──────────────────┘    │  + non-blocking         │     └─────────────────────┘
+       Patient LEDs ×5    ◄────│  alertActive flags      │
+       23,27,31,35,39          │  + completion fade       │────► Buzzer (A2, shared)
+                                └───────────────────────┘
+              Potentiometer (A0) sets interval at add-time · Clear button (A3)
+```
+
+| State | Trigger | Notes |
+|---|---|---|
+| Idle / counting down | patient added | non-blocking, all 5 run in parallel |
+| Due / alerting | timer reaches 0 | patient LED + shared buzzer fire independently |
+| Acknowledged | patient's button pressed | that patient's alert clears, others unaffected |
+| Completed | dose cycle finished | completion LED fades until cleared |
 
 ---
 
@@ -189,50 +231,120 @@ while (digitalRead(buttonPins[patientIndex]) == HIGH); // يجمّد الحلق�
 
 ---
 
-## 🚀 Getting started | البدء
+## 🚀 Quick Start | البدء السريع
 
-**[English]**
+### Option 1: Upload the Firmware | رفع الكود
+
 1. Wire the components per the [table above](#-hardware--wiring--العتاد-والتوصيل).
 2. Open `firmware/smart_medication_queue/smart_medication_queue.ino` in the
    Arduino IDE, install the `LiquidCrystal_I2C` library, select **Arduino
    Mega**, and upload.
-3. Open the Serial Monitor at 9600 baud. Send `n` to add a patient, turn
+
+### Option 2: Run the Demo | تشغيل العرض
+
+1. Open the Serial Monitor at 9600 baud. Send `n` to add a patient, turn
    the potentiometer to set their dose interval, then press their button
    to confirm.
-4. Repeat for up to 5 patients — watch each one's countdown run
+2. Repeat for up to 5 patients — watch each one's countdown run
    independently on the LCD, and acknowledge any due dose with that
    patient's button, in any order.
 
+---
+
+## ⚙️ Configuration | الإعدادات
+
+No environment variables — this is a self-contained firmware sketch. Tunable values are named constants at the top of `smart_medication_queue.ino`:
+
+| Constant | Notes |
+|---|---|
+| `MAX_PATIENTS` | Queue size — currently 5, limited by available I/O pins |
+| `MIN_INTERVAL_S` / `MAX_INTERVAL_S` | Dose-interval range settable via the potentiometer |
+| `INTERVAL_STEP_S` | Granularity of each potentiometer step |
+
+---
+
+## 📁 Project Structure | هيكل المشروع
+
+```
+.
+├── firmware/
+│   └── smart_medication_queue/
+│       └── smart_medication_queue.ino   # 5-patient concurrent dose queue
+├── docs/
+│   └── state_flow.png
+└── LICENSE
+```
+
+---
+
+## 🔧 Hardware Used | الهاردوير المستخدم
+
+- Arduino Mega (chosen for pin headroom over an Uno)
+- 16×2 I2C LCD (address `0x27`)
+- 5× push buttons (patient acknowledge, `INPUT_PULLUP`)
+- 5× LEDs (per-patient "dose due" indicator)
+- 1× potentiometer (dose-interval control)
+- 1× buzzer (shared alert tone)
+- 1× PWM LED (completion fade indicator)
+- 1× push button (clear completed patient)
+
+---
+
+## 🔒 Security Notes | ملاحظات أمنية
+
+**[English]**
+This project has no network connectivity, cloud credentials, or WiFi — it
+is a self-contained Arduino Mega sketch with no external communication at
+all. There is no API key, password, or network secret anywhere in this
+repository.
+
 **[العربية]**
-1. وصّل المكوّنات حسب [الجدول أعلاه](#-hardware--wiring--العتاد-والتوصيل).
-2. افتح `firmware/smart_medication_queue/smart_medication_queue.ino` في
-   Arduino IDE، ثبّت مكتبة `LiquidCrystal_I2C`، اختر **Arduino Mega**، وارفع
-   الكود.
-3. افتح Serial Monitor بسرعة 9600. أرسل `n` لإضافة مريض، أدر المقاومة
-   المتغيرة لتحديد فاصل الجرعة، ثم اضغط زره للتأكيد.
-4. كرّر لحتى 5 مرضى — راقب عدّاد كل واحد يعمل بشكل مستقل على الشاشة، وأكّد
-   أي جرعة مستحقة بزر ذلك المريض، بأي ترتيب.
+لا يحتوي هذا المشروع على اتصال شبكي أو بيانات اعتماد سحابية أو واي فاي —
+هو كودٌ ذاتي الاكتفاء بالكامل على Arduino Mega دون أي اتصالٍ خارجي. لا يوجد
+مفتاح API أو كلمة مرور أو سرّ شبكي في أي مكانٍ بهذا المستودع.
 
 ---
 
-## 🗺️ Roadmap | خارطة الطريق
+## 🗺️ Roadmap | خطط التطوير
 
-- [ ] **Phase 1** — EEPROM persistence across power loss
-- [ ] **Phase 2** — real-time clock (RTC) for actual hour/day-scale scheduling
-- [ ] **Phase 3** — per-patient buzzer tone/pattern so overlapping alerts stay distinguishable
-- [ ] **Phase 4** — optional companion app (Bluetooth/serial) for remote queue viewing
+- [x] **Phase 1** — Fixed the blocking-`while` concurrency bug, 5 truly independent patient timers, configurable dose interval *(current)*
+- [ ] **Phase 2** — EEPROM persistence across power loss
+- [ ] **Phase 3** — Real-time clock (RTC) for actual hour/day-scale scheduling
+- [ ] **Phase 4** — Per-patient buzzer tone/pattern so overlapping alerts stay distinguishable
+- [ ] **Phase 5** — Optional companion app (Bluetooth/serial) for remote queue viewing
 
 ---
 
-## License | الترخيص
+## 👤 Author | المطور
 
-MIT — see [LICENSE](LICENSE).
-
-## Author | المؤلف
+<div align="center">
 
 **Ahmed Darwish**
-[Email](mailto:eahmeddarwish@gmail.com) · [GitHub](https://github.com/eahmeddarwish)
+
+*Electrical & Computer Engineer | Python · Arduino · Raspberry Pi · AI/ML*
+
+[![Email](https://img.shields.io/badge/Email-eahmeddarwish%40gmail.com-EA4335?logo=gmail&logoColor=white)](mailto:eahmeddarwish@gmail.com)
+[![GitHub](https://img.shields.io/badge/GitHub-eahmeddarwish-181717?logo=github)](https://github.com/eahmeddarwish)
+
+</div>
 
 ---
 
-<p align="center"><sub>⭐ If this concurrency fix saved you a debugging session, consider starring the repo.</sub></p>
+## 📄 License
+
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
+
+```
+MIT License — Copyright (c) 2026 Ahmed Darwish
+Free to use, modify, and distribute with attribution.
+```
+
+---
+
+<div align="center">
+
+⭐ **If this concurrency fix saved you a debugging session, please give it a star on GitHub!** ⭐
+
+*Made with ❤️ by Ahmed Darwish*
+
+</div>
