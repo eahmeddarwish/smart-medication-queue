@@ -16,7 +16,7 @@
 
 </div>
 
-![Smart Medication Queue state flow](docs/state_flow.png)
+![Smart Medication Queue bench setup](docs/hero.jpg)
 
 ---
 
@@ -65,6 +65,8 @@ Arduino Mega. يتابع حتى 5 جداول جرعات مستقلة **في نف
 ## 🏗️ Architecture | معمارية المشروع
 
 🎨 [View the diagram on Lucidchart](https://lucid.app/lucidchart/a6ccda30-9880-44ca-8c5b-a339be787080/edit?invitationId=inv_00d47ce6-9fe8-4b13-98fc-7f02bcbc8fa9)
+
+![Smart Medication Queue state flow](docs/state_flow.png)
 
 ```
         Patient buttons ×5          Arduino Mega               Shared 16×2 I2C LCD
